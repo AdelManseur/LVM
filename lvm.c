@@ -1,7 +1,5 @@
-// simple_stress.c - randomly creates, appends to and deletes files.
+// randomly creates, appends to and deletes files.
 // Creating/editing only happens while simple_monitor.sh is running.
-// Build: gcc -o simple_stress simple_stress.c
-// Run:   ./simple_stress /mnt/lvtest [max_size_MB]
 
 #include <errno.h>
 #include <signal.h>
