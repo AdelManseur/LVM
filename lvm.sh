@@ -1,6 +1,4 @@
-#!/bin/bash
-# simple_monitor.sh - extends the LV by 256M whenever the filesystem is 90% full.
-# Run as root: sudo VG=vg1 LV=lv1 MOUNT=/mnt/lvtest ./simple_monitor.sh
+# lvm.sh - extends the LV by 256M whenever the filesystem is 90% full.
 
 VG=${VG:-vg1}
 LV=${LV:-lv1}
@@ -9,7 +7,7 @@ MOUNT=${MOUNT:-/mnt/lvtest}
 # make sure we're monitoring the LV and not the parent filesystem
 mountpoint -q "$MOUNT" || { echo "$MOUNT is not a mount point"; exit 1; }
 
-# tell simple_stress we're running (removed again when we exit)
+# tell .c file we're running (removed again when we exit)
 echo $$ > /tmp/lv_monitor.pid
 trap 'rm -f /tmp/lv_monitor.pid' EXIT
 
