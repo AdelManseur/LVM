@@ -1,8 +1,5 @@
-// lvm.c - two threads fill/empty an LVM volume with Poisson-timed events.
-//   Thread 1: create + append files   Thread 2: delete files
-//   A mutex per file name keeps the two threads from touching the same file together
-// Build: gcc -Wall -pthread -o lvm lvm.c -lm
-// Run:   ./lvm <dir> [max_size_MB]     (default 50)
+// Command to build: gcc -Wall -pthread -o lvm lvm.c -lm
+// Command to run: ./lvm <dir> [max_size_MB] (default 50)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,24 +12,20 @@
 #include <pthread.h>
 
 #define PID_FILE      "/tmp/lv_monitor.pid"
-#define SLOTS         100      // file names f0..f99 (changeable)
-#define MIN_KB        4        // smallest write: 4 KB (changeable)
-#define WRITE_MEAN_US 200000   // writer: average 200 ms between events (changeable)
-#define DEL_MEAN_US   300000   // deleter: average 300 ms between events (changeable)
+#define SLOTS         100      // file names f0..f99
+#define MIN_KB        4        // smallest write: 4 KB
+#define WRITE_MEAN_US 200000   // writer: average 200 ms between events
+#define DEL_MEAN_US   300000   // deleter: average 300 ms between events
 
-const char *dir;               // target directory (shared, read-only)
-long max_kb;                   // biggest write in KB (shared, read-only)
-pthread_mutex_t lock[SLOTS];   // one mutex per file name: a file is never
-                               // written and deleted at the same moment
+const char *dir;               // target directory
+long max_kb;                   // biggest write in KB
+pthread_mutex_t lock[SLOTS];   // one mutex for a file name
 
-// Poisson process: the gap between events is exponentially distributed.
-// gap = -mean * ln(U), with U random in (0,1]. 'seed' is per-thread.
 void poisson_sleep(long mean_us, unsigned *seed) {
     double u = (rand_r(seed) + 1.0) / ((double)RAND_MAX + 1.0);
     usleep((useconds_t)(-mean_us * log(u)));
 }
 
-// Returns 1 if the monitor is running, 0 otherwise.
 int monitor_alive(void) {
     FILE *f = fopen(PID_FILE, "r");
     if (!f) return 0;
@@ -133,7 +126,7 @@ int main(int argc, char *argv[]) {
     pthread_t t1, t2;
     pthread_create(&t1, NULL, writer, NULL);
     pthread_create(&t2, NULL, deleter, NULL);
-    pthread_join(t1, NULL);              // threads never end; Ctrl+C stops all
+    pthread_join(t1, NULL);
     pthread_join(t2, NULL);
     return 0;
 }
