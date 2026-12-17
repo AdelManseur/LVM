@@ -1,8 +1,6 @@
-#!/bin/bash
-# energy.sh - runs ./lvm and ./monitor.sh together and measures them:
+# energy.sh - runs ./lvm and ./lvm.sh together and measures them:
 # CPU time, peak RAM, data written to disk, and energy (CPU package + RAM).
-# Run as root, in the folder that contains ./lvm and ./monitor.sh:
-#   sudo VG=vg1 LV=lv1 MOUNT=/mnt/lvtest ./energy.sh [seconds]
+# Command: sudo VG=vg1 LV=lv1 MOUNT=/mnt/lvtest ./energy.sh [seconds]
 
 DURATION=${1:-60}                  # length of the test in seconds
 IDLE=${IDLE:-10}                   # seconds of baseline (nothing of ours running)
@@ -19,14 +17,13 @@ export VG LV MOUNT                 # so monitor.sh sees the same settings
 [ -x ./lvm ] && [ -x ./monitor.sh ] || { echo "I need ./lvm and ./monitor.sh here."; exit 1; }
 mountpoint -q "$MOUNT" || { echo "$MOUNT is not a mount point - exiting."; exit 1; }
 
-# Is there an energy sensor? Also look for a RAM ("dram") sub-counter.
 HAVE_RAPL=0
 [ -r "$RAPL/energy_uj" ] && HAVE_RAPL=1
 DRAM=$(grep -lx dram "$RAPL":*/name 2>/dev/null | head -1 | xargs -r dirname)
 
 uj() { cat "$1/energy_uj"; }       # read an energy counter (microjoules)
 
-# joules DIR START END -> joules used between two readings (the counter can wrap)
+# joules DIR START END -> joules used between two readings
 joules() {
     awk -v a="$2" -v b="$3" -v m="$(cat "$1/max_energy_range_uj")" \
         'BEGIN { d = b - a; if (d < 0) d += m; printf "%.2f", d / 1e6 }'
@@ -44,19 +41,19 @@ row() {
         'BEGIN { printf "%-12s %8.2f %8.2f %10.1f %12.1f\n", n, c, 100 * c / d, r, w }'
 }
 
-# 1) Baseline: how much power does the machine use when we do nothing?
+# 1) How much power does the machine use when we do nothing?
 if [ "$HAVE_RAPL" -eq 1 ]; then
     echo "Measuring idle power for ${IDLE}s - please do not use the computer..."
     a=$(uj "$RAPL"); sleep "$IDLE"; b=$(uj "$RAPL")
     IDLE_W=$(awk -v j="$(joules "$RAPL" "$a" "$b")" -v t="$IDLE" 'BEGIN { printf "%.2f", j / t }')
 fi
 
-# 2) Start the monitor first (lvm waits for its PID file), then lvm
+# 2) Start the lvm.sh first then lvm.c
 LV_BEFORE=$(lvs --noheadings --units m --nosuffix -o lv_size "$VG/$LV" | xargs)
-./monitor.sh >/dev/null &
+./lvm.sh >/dev/null &
 MPID=$!
 sleep 1
-kill -0 "$MPID" 2>/dev/null || { echo "monitor.sh did not start."; exit 1; }
+kill -0 "$MPID" 2>/dev/null || { echo "lvm.sh did not start."; exit 1; }
 ./lvm "$MOUNT" "$MAXMB" >/dev/null &
 LPID=$!
 trap 'kill $LPID $MPID 2>/dev/null' EXIT     # stop both if I press Ctrl+C
@@ -71,7 +68,7 @@ if [ "$HAVE_RAPL" -eq 1 ]; then
     P1=$(uj "$RAPL"); [ -n "$DRAM" ] && D1=$(uj "$DRAM")
 fi
 
-# 4) Results (read while the programs are still alive, then stop them)
+# 4) Results:
 echo
 printf "%-12s %8s %8s %10s %12s\n" program "CPU(s)" "CPU(%)" "RAM(MB)" "written(MB)"
 row lvm "$LPID"
